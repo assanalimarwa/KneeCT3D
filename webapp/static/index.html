@@ -1,0 +1,1338 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Knee CT 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0e13; --panel: #11161e; --panel-2: #161d27; --panel-3: #1c2531; --line: #222c39; --line-strong: #2e3a4a;
+    --text: #e6edf5; --muted: #9aa8b8; --faint: #66738a;
+    --brand: #3d8bfd; --brand-hover: #2f78e6; --brand-soft: rgba(61, 139, 253, .15);
+    --ok: #34c17a; --ok-soft: rgba(52, 193, 122, .12); --err: #ff6b5e; --err-soft: rgba(255, 107, 94, .12);
+    --c-axial: #e5484d; --c-sagittal: #f5c84c; --c-coronal: #46a758; --c-3d: #8b9cff;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; font: 13px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text);
+         display: grid; grid-template-rows: auto auto 1fr; overflow: hidden; }
+  button, input, select { font: inherit; color: inherit; }
+  a { color: var(--brand); }
+  .hidden { display: none !important; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  svg { flex: none; }
+
+  /* ------------------------------------------------ top bar */
+  .topbar { display: flex; align-items: center; gap: 20px; padding: 0 16px; height: 56px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1; }
+  .brand .mark { width: 32px; height: 32px; border-radius: 8px; background: linear-gradient(135deg, #3d8bfd, #7b61ff); display: grid; place-items: center; color: #fff; flex: none; }
+  .brand h1 { font-size: 15px; line-height: 1.2; margin: 0; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand p { margin: 1px 0 0; color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .partners { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .partners .label { color: var(--faint); text-transform: uppercase; letter-spacing: .08em; font-size: 10px; font-weight: 600; }
+  .org { display: inline-flex; align-items: center; gap: 6px; font-weight: 500; color: var(--text); }
+  .org img { height: 22px; width: auto; background: #fff; border-radius: 4px; padding: 2px; }
+  .partners .sep { width: 1px; height: 16px; background: var(--line-strong); }
+  .lang { flex: none; display: flex; border: 1px solid var(--line-strong); border-radius: 7px; overflow: hidden; }
+  .lang button { border: 0; background: transparent; padding: 5px 11px; cursor: pointer; color: var(--muted); font-weight: 600; font-size: 12px; }
+  .lang button + button { border-left: 1px solid var(--line-strong); }
+  .lang button:hover { color: var(--text); background: var(--panel-3); }
+  .lang button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  .lang button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  #errorBar { background: var(--err-soft); color: var(--err); border-bottom: 1px solid rgba(255, 107, 94, .3); padding: 7px 16px; font-size: 13px; }
+
+  /* ------------------------------------------------ layout */
+  .layout { display: grid; grid-template-columns: 340px 1fr; min-height: 0; }
+  aside { overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; background: var(--panel); border-right: 1px solid var(--line); }
+  .card { background: var(--panel-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+  .card h2 { display: flex; align-items: center; gap: 10px; font-size: 13px; margin: 0 0 12px; font-weight: 600; letter-spacing: .01em; }
+  .num { width: 22px; height: 22px; border-radius: 50%; background: var(--brand-soft); color: var(--brand); display: grid; place-items: center;
+         font-size: 12px; font-weight: 700; flex: none; }
+  .card.done .num { background: var(--ok); color: #fff; }
+
+  .drop { border: 1.5px dashed var(--line-strong); border-radius: 9px; padding: 18px 12px; text-align: center; color: var(--muted);
+          transition: border-color .15s, background .15s; cursor: pointer; }
+  .drop:hover, .drop.over { border-color: var(--brand); background: var(--brand-soft); color: var(--text); }
+  .drop > svg { color: var(--brand); margin-bottom: 6px; }
+  .drop .or { margin: 8px 0; font-size: 11px; color: var(--faint); text-transform: uppercase; letter-spacing: .08em; }
+  .btn-row { display: flex; gap: 8px; }
+  .btn { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 10px; border-radius: 7px;
+         border: 1px solid var(--line-strong); background: var(--panel-3); color: var(--text); cursor: pointer; font-weight: 500; font-size: 12.5px;
+         text-decoration: none; transition: background .15s, border-color .15s; }
+  .btn:hover { border-color: var(--brand); }
+  .btn:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .btn.primary { background: var(--brand); border-color: var(--brand); color: #fff; font-weight: 600; padding: 10px 14px; font-size: 13px; }
+  .btn.primary:hover { background: var(--brand-hover); }
+  .btn:disabled { opacity: .4; cursor: not-allowed; }
+  .btn.small { flex: none; padding: 3px 9px; font-size: 12px; }
+  input[type=file] { display: none; }
+
+  .selection { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: var(--panel-3); }
+  .selection .info { flex: 1; min-width: 0; }
+  .selection .name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .selection .meta { color: var(--muted); font-size: 12px; }
+  .link-btn { border: 0; background: none; color: var(--muted); cursor: pointer; padding: 4px; border-radius: 6px; display: inline-flex; }
+  .link-btn:hover { color: var(--err); background: var(--err-soft); }
+
+  .stages { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }
+  .stages li { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12.5px; }
+  .stages li .ic { width: 16px; height: 16px; flex: none; border-radius: 50%; border: 2px solid var(--line-strong); display: grid; place-items: center; }
+  .stages li.active { color: var(--text); font-weight: 500; }
+  .stages li.active .ic { border-color: var(--brand); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .stages li.done { color: var(--muted); }
+  .stages li.done .ic { border-color: var(--ok); background: var(--ok); }
+  .stages li.done .ic::after { content: ""; width: 4px; height: 8px; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg) translate(-1px, -1px); }
+  .stages li.error { color: var(--err); }
+  .stages li.error .ic { border-color: var(--err); background: var(--err); }
+  .stages .pct { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--muted); }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .notice { margin-top: 10px; padding: 9px 11px; border-radius: 7px; font-size: 12.5px; }
+  .notice.ok { background: var(--ok-soft); color: var(--ok); }
+  .notice.err { background: var(--err-soft); color: var(--err); }
+
+  .facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0; font-size: 12px; }
+  .facts dt { color: var(--muted); }
+  .facts dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+
+  .bone { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+  .bone:first-of-type { border-top: 0; }
+  .bone .sw { width: 12px; height: 12px; border-radius: 3px; flex: none; }
+  .bone .name { flex: 1; }
+  .bone .vol { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .bone.missing { color: var(--faint); }
+  .toggle { position: relative; width: 30px; height: 18px; flex: none; }
+  .toggle input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; z-index: 1; display: block; }
+  .toggle span { position: absolute; inset: 0; border-radius: 9px; background: var(--line-strong); transition: background .15s; }
+  .toggle span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 12px; height: 12px; border-radius: 50%; background: #fff; transition: transform .15s; }
+  .toggle input:checked + span { background: var(--brand); }
+  .toggle input:checked + span::after { transform: translateX(12px); }
+  .toggle input:focus-visible + span { outline: 2px solid var(--brand); outline-offset: 2px; }
+  .toggle input:disabled + span { opacity: .35; }
+  .icon-link { color: var(--muted); padding: 4px; border-radius: 6px; display: inline-flex; }
+  .icon-link:hover { color: var(--brand); background: var(--brand-soft); }
+  .card-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+  .card-head h2 { margin: 0; }
+  .downloads { display: flex; flex-direction: column; gap: 8px; }
+
+  .overlay-ctl { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
+  .overlay-ctl .row { display: flex; align-items: center; gap: 10px; }
+  .overlay-ctl .lbl { color: var(--muted); font-size: 12px; flex: 1; }
+  .seg { display: inline-flex; background: var(--panel-3); border: 1px solid var(--line-strong); border-radius: 7px; padding: 2px; gap: 2px; }
+  .seg button { border: 0; background: transparent; padding: 3px 9px; border-radius: 5px; cursor: pointer; color: var(--muted); font-size: 12px;
+                display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .seg button:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+  .seg button[aria-pressed="true"] { background: var(--brand); color: #fff; }
+  .seg button:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  input[type=range] { accent-color: var(--brand); width: 120px; }
+
+  .footer-note { color: var(--faint); font-size: 11.5px; line-height: 1.45; padding: 0 2px; margin: auto 0 0; }
+
+  /* ------------------------------------------------ workspace */
+  main { display: grid; grid-template-rows: auto 1fr auto; min-height: 0; min-width: 0; background: var(--bg); }
+  .mainbar { display: flex; align-items: center; gap: 10px; padding: 7px 10px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .mainbar .vsep { width: 1px; height: 22px; background: var(--line); }
+  .mainbar .grow { flex: 1; }
+  .mainbar .seg button { padding: 5px 10px; font-size: 12.5px; }
+  .mainbar .lbl { color: var(--muted); font-size: 12px; }
+  select { background: var(--panel-3); border: 1px solid var(--line-strong); border-radius: 7px; padding: 4px 8px; font-size: 12.5px; cursor: pointer; }
+  select:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+  .tool-btn { border: 1px solid var(--line-strong); background: var(--panel-3); border-radius: 7px; padding: 5px 10px; cursor: pointer; font-size: 12.5px;
+              display: inline-flex; align-items: center; gap: 6px; color: var(--text); }
+  .tool-btn:hover { border-color: var(--brand); }
+
+  .stage { position: relative; min-height: 0; padding: 4px; }
+  .grid { position: absolute; inset: 4px; display: grid; gap: 4px; }
+  .grid[data-layout="four"] { grid-template: "ax v3" 1fr "sa co" 1fr / 1fr 1fr; }
+  .grid[data-layout="main3d"] { grid-template: "v3 ax" 1fr "v3 sa" 1fr "v3 co" 1fr / 2.2fr 1fr; }
+  .grid[data-layout="single"] { grid-template: "one" 1fr / 1fr; }
+  .grid[data-layout="single"] .vp:not(.max) { display: none; }
+  .grid[data-layout="single"] .vp.max { grid-area: one; }
+  .vp[data-view="axial"] { grid-area: ax; --vc: var(--c-axial); }
+  .vp[data-view="sagittal"] { grid-area: sa; --vc: var(--c-sagittal); }
+  .vp[data-view="coronal"] { grid-area: co; --vc: var(--c-coronal); }
+  .vp[data-view="v3"] { grid-area: v3; --vc: var(--c-3d); }
+
+  .vp { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: #000; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .vp.active { border-color: color-mix(in srgb, var(--vc) 55%, transparent); }
+  .vp-head { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 6px 0 8px; background: var(--panel); border-bottom: 2px solid var(--vc);
+             user-select: none; flex: none; }
+  .vp-head .chip { width: 8px; height: 8px; border-radius: 2px; background: var(--vc); }
+  .vp-head .title { font-weight: 600; font-size: 12px; white-space: nowrap; }
+  .vp-head .sub { color: var(--muted); font-size: 11.5px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vp-head .grow { flex: 1; }
+  .hbtn { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 3px 6px; border-radius: 5px; font-size: 11.5px;
+          display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+  .hbtn:hover { color: var(--text); background: var(--panel-3); }
+  .hbtn[aria-pressed="true"] { color: #fff; background: var(--brand); }
+  .hbtn:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .hsep { width: 1px; height: 16px; background: var(--line); margin: 0 2px; }
+  .vp-body { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  .vp-body canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+  .vp[data-view="v3"] .vp-body { background: radial-gradient(ellipse at 50% 40%, #1d2633 0%, #0d1218 75%); }
+
+  .orient { position: absolute; color: var(--vc); font-weight: 700; font-size: 12px; pointer-events: none; text-shadow: 0 0 3px #000; }
+  .orient.t { top: 6px; left: 50%; transform: translateX(-50%); }
+  .orient.b { bottom: 6px; left: 50%; transform: translateX(-50%); }
+  .orient.l { left: 8px; top: 50%; transform: translateY(-50%); }
+  .orient.r { right: 20px; top: 50%; transform: translateY(-50%); }
+  .corner { position: absolute; font-size: 11px; line-height: 1.45; color: #d7dee8; pointer-events: none; text-shadow: 0 0 3px #000, 0 0 2px #000;
+            font-variant-numeric: tabular-nums; white-space: pre; }
+  .corner.tl { top: 6px; left: 8px; } .corner.tr { top: 6px; right: 20px; text-align: right; }
+  .corner.bl { bottom: 6px; left: 8px; } .corner.br { bottom: 6px; right: 20px; text-align: right; }
+  .scroll { position: absolute; top: 6px; bottom: 6px; right: 3px; width: 10px; border-radius: 5px; background: rgba(255, 255, 255, .06); cursor: pointer; }
+  .scroll .thumb { position: absolute; left: 1px; right: 1px; height: 22px; border-radius: 4px; background: var(--vc); opacity: .75; }
+  .scroll:hover .thumb { opacity: 1; }
+  .nodata { position: absolute; inset: 0; display: grid; place-items: center; color: var(--faint); font-size: 12px; pointer-events: none; }
+
+  .empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; padding: 24px; }
+  .empty .box { text-align: center; color: var(--muted); background: rgba(17, 22, 30, .88); border: 1px solid var(--line); border-radius: 12px;
+                padding: 22px 26px; max-width: 380px; backdrop-filter: blur(4px); }
+  .empty svg { color: var(--brand); margin-bottom: 8px; }
+  .empty p { margin: 0; }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(10, 14, 19, .5); }
+  .spinner { width: 32px; height: 32px; border: 3px solid var(--line-strong); border-top-color: var(--brand); border-radius: 50%; animation: spin .8s linear infinite; }
+
+  .statusbar { display: flex; align-items: center; gap: 16px; padding: 4px 12px; background: var(--panel); border-top: 1px solid var(--line);
+               color: var(--faint); font-size: 11.5px; white-space: nowrap; overflow: hidden; }
+  .statusbar .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+  .statusbar .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); margin-right: 6px; vertical-align: 1px; }
+
+  @media (max-width: 1250px) { .partners { display: none; } .mainbar .seg button span.t { display: none; } }
+  @media (max-width: 900px) {
+    body { display: block; overflow: auto; }
+    .topbar { height: auto; padding: 10px 14px; }
+    .brand p { display: none; }
+    .layout { display: flex; flex-direction: column; }
+    aside { border-right: 0; overflow: visible; }
+    main { height: 88vh; }
+    .statusbar { display: none; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="mark"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg></div>
+    <div style="min-width:0">
+      <h1 data-i18n="title">Реконструкция коленного сустава по КТ</h1>
+      <p data-i18n="subtitle"></p>
+    </div>
+  </div>
+  <div class="partners">
+    <span class="label" data-i18n="joint"></span>
+    <span class="org"><img src="logos/nu.png" alt="" onerror="this.remove()"><span data-i18n="nu"></span></span>
+    <span class="sep" aria-hidden="true"></span>
+    <span class="org"><img src="logos/satbayev.png" alt="" onerror="this.remove()"><span data-i18n="su"></span></span>
+  </div>
+  <div class="lang" role="group" aria-label="Language">
+    <button type="button" data-lang="kk" aria-pressed="false">ҚАЗ</button>
+    <button type="button" data-lang="ru" aria-pressed="true">РУС</button>
+    <button type="button" data-lang="en" aria-pressed="false">ENG</button>
+  </div>
+</header>
+<div id="errorBar" class="hidden" role="alert"></div>
+
+<div class="layout">
+  <aside>
+    <!-- Step 1: input -->
+    <section class="card" id="cardInput">
+      <h2><span class="num">1</span><span data-i18n="step1"></span></h2>
+      <div class="drop" id="drop" tabindex="0" role="button">
+        <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+        <div data-i18n="dropText"></div>
+        <div class="or" data-i18n="or"></div>
+        <div class="btn-row">
+          <label class="btn"><input type="file" id="pickDir" webkitdirectory multiple><span data-i18n="pickFolder"></span></label>
+          <label class="btn"><input type="file" id="pickFile" accept=".zip,.nrrd,.nii,.gz,.mha,.mhd"><span data-i18n="pickFile"></span></label>
+        </div>
+      </div>
+      <div class="selection hidden" id="selection">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--brand)" stroke-width="1.8" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <div class="info"><div class="name" id="selName"></div><div class="meta" id="selMeta"></div></div>
+        <button class="link-btn" id="clearSel" type="button"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg><span class="sr" data-i18n="clear"></span></button>
+      </div>
+      <div class="notice err hidden" id="inputError"></div>
+    </section>
+
+    <!-- Step 2: run -->
+    <section class="card" id="cardRun">
+      <h2><span class="num">2</span><span data-i18n="step2"></span></h2>
+      <button class="btn primary" id="run" type="button" style="width:100%" disabled>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
+        <span data-i18n="runBtn"></span>
+      </button>
+      <ol class="stages hidden" id="stages"></ol>
+      <div class="notice hidden" id="runNotice"></div>
+      <dl class="facts hidden" id="facts" style="margin-top:10px"></dl>
+    </section>
+
+    <!-- Step 3: bones -->
+    <section class="card hidden" id="cardBones">
+      <div class="card-head">
+        <h2><span class="num">3</span><span data-i18n="step3"></span></h2>
+        <button class="btn small" id="toggleAll" type="button" data-i18n="hideAll"></button>
+      </div>
+      <div id="bones"></div>
+      <div class="overlay-ctl">
+        <div class="row">
+          <span class="lbl" data-i18n="overlay"></span>
+          <div class="seg" role="group" id="ovMode">
+            <button type="button" data-ov="fill" aria-pressed="true" data-i18n="ovFill"></button>
+            <button type="button" data-ov="outline" aria-pressed="false" data-i18n="ovOutline"></button>
+            <button type="button" data-ov="off" aria-pressed="false" data-i18n="ovOff"></button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="lbl" for="ovOpacity" data-i18n="opacity"></label>
+          <input type="range" id="ovOpacity" min="0" max="100" value="40">
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 4: downloads -->
+    <section class="card hidden" id="cardDl">
+      <h2><span class="num">4</span><span data-i18n="step4"></span></h2>
+      <div class="downloads">
+        <a class="btn primary" id="dlZip" href="#">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/></svg>
+          <span data-i18n="dlAll"></span></a>
+        <div class="btn-row">
+          <a class="btn" id="dlGlb" href="#" data-i18n="dlGlb"></a>
+          <a class="btn" id="dlSeg" href="#" data-i18n="dlSeg"></a>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer-note" data-i18n="disclaimer"></p>
+  </aside>
+
+  <main>
+    <!-- Workspace toolbar: layout, mouse tool, window preset -->
+    <div class="mainbar">
+      <div class="seg" role="group" id="layoutSeg">
+        <button type="button" data-layout="four" aria-pressed="true" data-i18n-title="layoutFour">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 12h18"/></svg><span class="t" data-i18n="layoutFour"></span></button>
+        <button type="button" data-layout="main3d" aria-pressed="false" data-i18n-title="layoutMain">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M15 3v18M15 9h6M15 15h6"/></svg><span class="t" data-i18n="layoutMain"></span></button>
+        <button type="button" data-layout="single" aria-pressed="false" data-i18n-title="layoutSingle">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/></svg><span class="t" data-i18n="layoutSingle"></span></button>
+      </div>
+      <span class="vsep"></span>
+      <div class="seg" role="group" id="toolSeg">
+        <button type="button" data-tool="crosshair" aria-pressed="true" data-i18n-title="toolCross">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><span class="t" data-i18n="toolCross"></span></button>
+        <button type="button" data-tool="wl" aria-pressed="false" data-i18n-title="toolWL">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/></svg><span class="t" data-i18n="toolWL"></span></button>
+        <button type="button" data-tool="pan" aria-pressed="false" data-i18n-title="toolPan">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg><span class="t" data-i18n="toolPan"></span></button>
+        <button type="button" data-tool="zoom" aria-pressed="false" data-i18n-title="toolZoom">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/></svg><span class="t" data-i18n="toolZoom"></span></button>
+        <button type="button" data-tool="length" aria-pressed="false" data-i18n-title="toolLen">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 14-14 4 4L7 21z"/><path d="m7 13 2 2M10 10l2 2M13 7l2 2"/></svg><span class="t" data-i18n="toolLen"></span></button>
+      </div>
+      <span class="vsep"></span>
+      <label class="lbl" for="wlPreset" data-i18n="wlLabel"></label>
+      <select id="wlPreset">
+        <option value="bone" data-i18n="wlBone"></option>
+        <option value="soft" data-i18n="wlSoft"></option>
+        <option value="wide" data-i18n="wlWide"></option>
+        <option value="custom" data-i18n="wlCustom" hidden></option>
+      </select>
+      <span class="grow"></span>
+      <button type="button" class="tool-btn" id="resetViews">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg><span data-i18n="reset"></span></button>
+    </div>
+
+    <div class="stage">
+      <div class="grid" id="grid" data-layout="four">
+        <section class="vp" data-view="axial">
+          <div class="vp-head"><span class="chip"></span><span class="title" data-i18n="vAxial"></span><span class="sub"></span><span class="grow"></span>
+            <button type="button" class="hbtn maxbtn" data-i18n-title="maximize"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+          <div class="vp-body"><canvas></canvas></div>
+        </section>
+        <section class="vp" data-view="v3">
+          <div class="vp-head"><span class="chip"></span><span class="title" data-i18n="v3d"></span><span class="grow"></span>
+            <button type="button" class="hbtn" data-cam="front" data-i18n="vFront"></button>
+            <button type="button" class="hbtn" data-cam="side" data-i18n="vSide"></button>
+            <button type="button" class="hbtn" data-cam="back" data-i18n="vBack"></button>
+            <span class="hsep"></span>
+            <button type="button" class="hbtn" id="tRotate" aria-pressed="false" data-i18n-title="vRotate"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg></button>
+            <button type="button" class="hbtn" id="tXray" aria-pressed="false" data-i18n-title="vXray"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="9" cy="12" r="6"/><circle cx="15" cy="12" r="6"/></svg></button>
+            <button type="button" class="hbtn" id="tPlanes" aria-pressed="false" data-i18n-title="vPlanes"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="m2 9 10-5 10 5-10 5z"/><path d="m2 15 10 5 10-5"/></svg></button>
+            <button type="button" class="hbtn" id="tShot" data-i18n-title="vShot"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
+            <span class="hsep"></span>
+            <button type="button" class="hbtn maxbtn" data-i18n-title="maximize"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+          <div class="vp-body" id="viewer"><div class="loading hidden" id="loading"><div class="spinner"></div></div></div>
+        </section>
+        <section class="vp" data-view="sagittal">
+          <div class="vp-head"><span class="chip"></span><span class="title" data-i18n="vSagittal"></span><span class="sub"></span><span class="grow"></span>
+            <button type="button" class="hbtn maxbtn" data-i18n-title="maximize"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+          <div class="vp-body"><canvas></canvas></div>
+        </section>
+        <section class="vp" data-view="coronal">
+          <div class="vp-head"><span class="chip"></span><span class="title" data-i18n="vCoronal"></span><span class="sub"></span><span class="grow"></span>
+            <button type="button" class="hbtn maxbtn" data-i18n-title="maximize"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
+          <div class="vp-body"><canvas></canvas></div>
+        </section>
+      </div>
+      <div class="empty" id="empty">
+        <div class="box">
+          <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>
+          <p data-i18n="emptyViewer"></p>
+        </div>
+      </div>
+    </div>
+
+    <div class="statusbar">
+      <span class="grow" id="hint"></span>
+      <span id="modelInfo"></span>
+    </div>
+  </main>
+</div>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module">
+// Show unexpected script errors on the page instead of failing silently.
+function showError(msg) {
+  const bar = document.getElementById("errorBar");
+  bar.textContent = "⚠ " + msg;
+  bar.classList.remove("hidden");
+}
+window.addEventListener("error", (e) => showError(e.message || "Script error"));
+window.addEventListener("unhandledrejection", (e) => showError(String(e.reason?.message || e.reason)));
+
+// The 3D library is loaded on its own so the interface keeps working even if it fails.
+let THREE, OrbitControls, GLTFLoader;
+
+// =================================================================== i18n
+const I18N = {
+  ru: {
+    title: "Реконструкция коленного сустава по КТ",
+    subtitle: "3D-модель костей колена с помощью нейросети на основе Vision Transformer",
+    joint: "Совместный проект", nu: "Назарбаев Университет", su: "Satbayev University",
+    step1: "Загрузите КТ-исследование",
+    dropText: "Перетащите сюда папку DICOM, ZIP-архив или файл .nrrd / .nii.gz",
+    or: "или", pickFolder: "Папка DICOM", pickFile: "Файл", clear: "Очистить",
+    nFiles: "{n} файлов", mb: "{mb} МБ", folder: "Папка DICOM",
+    badFormat: "Неподдерживаемый формат. Выберите папку DICOM, .zip, .nrrd или .nii.gz.",
+    step2: "Постройте 3D-модель", runBtn: "Построить 3D-модель", runAgain: "Построить заново",
+    sUpload: "Загрузка файлов на сервер", sQueue: "Ожидание в очереди", sRead: "Чтение КТ-изображения",
+    sResample: "Подготовка изображения", sModel: "Сегментация костей нейросетью", sPost: "Постобработка",
+    sMesh: "Построение 3D-поверхностей", sSave: "Сохранение результатов",
+    done: "Готово! Реконструкция заняла {s} с.", notFound: "Не найдены: {list}.",
+    errUpload: "Не удалось загрузить файлы на сервер.", errServer: "Сервер недоступен. Проверьте, что приложение запущено.",
+    errJob: "Ошибка обработки: {msg}",
+    fSize: "Размер КТ", fSpacing: "Шаг вокселя", fTime: "Время обработки",
+    step3: "Кости", hideAll: "Скрыть все", showAll: "Показать все", missing: "не найдена", ml: "{v} мл",
+    femur: "Бедренная кость", tibia: "Большеберцовая кость", fibula: "Малоберцовая кость", patella: "Надколенник",
+    stlTitle: "Скачать STL",
+    overlay: "Наложение на срезах", ovFill: "Заливка", ovOutline: "Контур", ovOff: "Выкл.", opacity: "Непрозрачность",
+    step4: "Скачайте результаты", dlAll: "Все файлы (.zip)", dlGlb: "3D-сцена (.glb)", dlSeg: "Сегментация (.nrrd)",
+    emptyViewer: "Здесь появятся срезы КТ и 3D-модель коленного сустава. Загрузите КТ и нажмите «Построить 3D-модель».",
+    layoutFour: "4 окна", layoutMain: "3D + срезы", layoutSingle: "Одно окно",
+    toolCross: "Перекрестие", toolWL: "Окно/уровень", toolPan: "Сдвиг", toolZoom: "Масштаб", toolLen: "Линейка",
+    wlLabel: "Окно", wlBone: "Кость", wlSoft: "Мягкие ткани", wlWide: "Широкое", wlCustom: "Своё",
+    reset: "Сброс", maximize: "Развернуть / свернуть",
+    vAxial: "Аксиальная", vSagittal: "Сагиттальная", vCoronal: "Корональная", v3d: "3D-модель",
+    vFront: "Спереди", vSide: "Сбоку", vBack: "Сзади", vRotate: "Вращение", vXray: "Прозрачность", vPlanes: "Срезы в 3D", vShot: "Снимок",
+    slice: "Срез", noData: "Нет данных срезов для этой реконструкции",
+    hint: "Срезы: колесо — листать · левая кнопка — инструмент · правая — масштаб · средняя — сдвиг · 3D: левая — вращение, колесо — масштаб",
+    disclaimer: "Исследовательский прототип. Не является медицинским изделием и не предназначен для постановки диагноза.",
+    model: "Модель: {arch} · {device}",
+  },
+  kk: {
+    title: "КТ бойынша тізе буынын қалпына келтіру",
+    subtitle: "Vision Transformer негізіндегі нейрондық желі арқылы тізе сүйектерінің 3D-моделі",
+    joint: "Бірлескен жоба", nu: "Назарбаев Университеті", su: "Satbayev University",
+    step1: "КТ-зерттеуді жүктеңіз",
+    dropText: "DICOM қалтасын, ZIP мұрағатын немесе .nrrd / .nii.gz файлын осында сүйреп әкеліңіз",
+    or: "немесе", pickFolder: "DICOM қалтасы", pickFile: "Файл", clear: "Тазарту",
+    nFiles: "{n} файл", mb: "{mb} МБ", folder: "DICOM қалтасы",
+    badFormat: "Қолдау көрсетілмейтін формат. DICOM қалтасын, .zip, .nrrd немесе .nii.gz таңдаңыз.",
+    step2: "3D-модельді құрыңыз", runBtn: "3D-модель құру", runAgain: "Қайта құру",
+    sUpload: "Файлдарды серверге жүктеу", sQueue: "Кезекте күту", sRead: "КТ-кескінді оқу",
+    sResample: "Кескінді дайындау", sModel: "Сүйектерді нейрондық желімен сегменттеу", sPost: "Кейінгі өңдеу",
+    sMesh: "3D-беттерді құру", sSave: "Нәтижелерді сақтау",
+    done: "Дайын! Қалпына келтіру {s} с алды.", notFound: "Табылмады: {list}.",
+    errUpload: "Файлдарды серверге жүктеу мүмкін болмады.", errServer: "Сервер қолжетімсіз. Қосымшаның іске қосылғанын тексеріңіз.",
+    errJob: "Өңдеу қатесі: {msg}",
+    fSize: "КТ өлшемі", fSpacing: "Воксель қадамы", fTime: "Өңдеу уақыты",
+    step3: "Сүйектер", hideAll: "Барлығын жасыру", showAll: "Барлығын көрсету", missing: "табылмады", ml: "{v} мл",
+    femur: "Ортан жілік", tibia: "Үлкен жіліншік", fibula: "Кіші жіліншік", patella: "Тізе тобығы",
+    stlTitle: "STL жүктеп алу",
+    overlay: "Қималардағы белгілеу", ovFill: "Бояу", ovOutline: "Контур", ovOff: "Өшіру", opacity: "Мөлдірсіздік",
+    step4: "Нәтижелерді жүктеп алыңыз", dlAll: "Барлық файлдар (.zip)", dlGlb: "3D-сахна (.glb)", dlSeg: "Сегменттеу (.nrrd)",
+    emptyViewer: "КТ қималары мен тізе буынының 3D-моделі осында пайда болады. КТ жүктеп, «3D-модель құру» батырмасын басыңыз.",
+    layoutFour: "4 терезе", layoutMain: "3D + қималар", layoutSingle: "Бір терезе",
+    toolCross: "Айқас сызық", toolWL: "Терезе/деңгей", toolPan: "Жылжыту", toolZoom: "Масштаб", toolLen: "Сызғыш",
+    wlLabel: "Терезе", wlBone: "Сүйек", wlSoft: "Жұмсақ тіндер", wlWide: "Кең", wlCustom: "Өзіндік",
+    reset: "Қалпына келтіру", maximize: "Үлкейту / кішірейту",
+    vAxial: "Аксиалды", vSagittal: "Сагиттал", vCoronal: "Корональды", v3d: "3D-модель",
+    vFront: "Алдынан", vSide: "Бүйірінен", vBack: "Артынан", vRotate: "Айналдыру", vXray: "Мөлдірлік", vPlanes: "3D-дегі қималар", vShot: "Сурет",
+    slice: "Қима", noData: "Бұл қалпына келтіру үшін қима деректері жоқ",
+    hint: "Қималар: дөңгелек — парақтау · сол жақ батырма — құрал · оң жақ — масштаб · ортаңғы — жылжыту · 3D: сол жақ — айналдыру, дөңгелек — масштаб",
+    disclaimer: "Зерттеу прототипі. Медициналық бұйым болып табылмайды және диагноз қоюға арналмаған.",
+    model: "Модель: {arch} · {device}",
+  },
+  en: {
+    title: "Knee CT 3D Reconstruction",
+    subtitle: "3D knee bone models from a Vision Transformer–based neural network",
+    joint: "A joint project of", nu: "Nazarbayev University", su: "Satbayev University",
+    step1: "Upload a CT scan",
+    dropText: "Drop a DICOM folder, a ZIP archive or a .nrrd / .nii.gz file here",
+    or: "or", pickFolder: "DICOM folder", pickFile: "File", clear: "Clear",
+    nFiles: "{n} files", mb: "{mb} MB", folder: "DICOM folder",
+    badFormat: "Unsupported format. Choose a DICOM folder, .zip, .nrrd or .nii.gz.",
+    step2: "Build the 3D model", runBtn: "Build 3D model", runAgain: "Build again",
+    sUpload: "Uploading files", sQueue: "Waiting in queue", sRead: "Reading CT image",
+    sResample: "Preparing image", sModel: "Segmenting bones with the neural network", sPost: "Post-processing",
+    sMesh: "Building 3D surfaces", sSave: "Saving results",
+    done: "Done! Reconstruction took {s} s.", notFound: "Not found: {list}.",
+    errUpload: "Could not upload the files.", errServer: "Server unreachable. Make sure the app is running.",
+    errJob: "Processing error: {msg}",
+    fSize: "CT size", fSpacing: "Voxel spacing", fTime: "Processing time",
+    step3: "Bones", hideAll: "Hide all", showAll: "Show all", missing: "not found", ml: "{v} mL",
+    femur: "Femur", tibia: "Tibia", fibula: "Fibula", patella: "Patella",
+    stlTitle: "Download STL",
+    overlay: "Slice overlay", ovFill: "Fill", ovOutline: "Outline", ovOff: "Off", opacity: "Opacity",
+    step4: "Download results", dlAll: "All files (.zip)", dlGlb: "3D scene (.glb)", dlSeg: "Segmentation (.nrrd)",
+    emptyViewer: "CT slices and the 3D knee model will appear here. Upload a CT and press “Build 3D model”.",
+    layoutFour: "Four-up", layoutMain: "3D + slices", layoutSingle: "Single view",
+    toolCross: "Crosshair", toolWL: "Window/level", toolPan: "Pan", toolZoom: "Zoom", toolLen: "Length",
+    wlLabel: "Window", wlBone: "Bone", wlSoft: "Soft tissue", wlWide: "Wide", wlCustom: "Custom",
+    reset: "Reset", maximize: "Maximize / restore",
+    vAxial: "Axial", vSagittal: "Sagittal", vCoronal: "Coronal", v3d: "3D model",
+    vFront: "Front", vSide: "Side", vBack: "Back", vRotate: "Rotate", vXray: "X-ray", vPlanes: "Slices in 3D", vShot: "Screenshot",
+    slice: "Slice", noData: "No slice data for this reconstruction",
+    hint: "Slices: wheel — scroll · left drag — active tool · right drag — zoom · middle drag — pan · 3D: left drag — rotate, wheel — zoom",
+    disclaimer: "Research prototype. Not a medical device and not intended for diagnosis.",
+    model: "Model: {arch} · {device}",
+  },
+};
+
+let lang = "ru";
+try { lang = localStorage.getItem("lang") || "ru"; } catch {}
+lang = new URLSearchParams(location.search).get("lang") || lang;
+if (!I18N[lang]) lang = "ru";
+
+function t(key, vars = {}) {
+  let s = I18N[lang][key] ?? I18N.en[key] ?? key;
+  for (const [k, v] of Object.entries(vars)) s = s.replace(`{${k}}`, v);
+  return s;
+}
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.title = t("title");
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("[data-i18n-title]").forEach((el) => { el.title = t(el.dataset.i18nTitle); el.setAttribute("aria-label", el.title); });
+  document.querySelectorAll("[data-lang]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  $("hint").textContent = t("hint");
+  renderSelection(); renderStages(); renderNotice(); renderFacts(); renderBones(); renderModelInfo();
+  $("toggleAll").textContent = t(allVisible() ? "hideAll" : "showAll");
+  $("run").querySelector("span").textContent = t(state.result ? "runAgain" : "runBtn");
+  views.forEach((v) => v.draw());
+}
+
+// =================================================================== state
+const $ = (id) => document.getElementById(id);
+const STAGES = [
+  { key: "sUpload" },
+  { key: "sQueue", msg: "Queued" },
+  { key: "sRead", msg: "Reading CT" },
+  { key: "sResample", msg: "Resampling CT" },
+  { key: "sModel", msg: "Running transformer model" },
+  { key: "sPost", msg: "Post-processing" },
+  { key: "sMesh", msg: "Building 3D meshes" },
+  { key: "sSave", msg: "Saving segmentation" },
+];
+const VOLUME_EXT = [".zip", ".nrrd", ".nii", ".nii.gz", ".mha", ".mhd"];
+const state = { files: [], label: "", stage: -1, uploadPct: 0, status: "idle", result: null, error: null, info: null };
+let bonesMeta = [], current = null, jobId = null;
+
+// =================================================================== input
+function setFiles(list, label) {
+  $("inputError").classList.add("hidden");
+  const arr = [...list];
+  if (arr.length === 1 && !arr[0].name.toLowerCase().endsWith(".dcm")
+      && !VOLUME_EXT.some((e) => arr[0].name.toLowerCase().endsWith(e))) {
+    $("inputError").textContent = t("badFormat");
+    $("inputError").classList.remove("hidden");
+    return;
+  }
+  state.files = arr;
+  state.label = label || (arr.length === 1 ? arr[0].name : "");
+  renderSelection();
+}
+
+function renderSelection() {
+  const has = state.files.length > 0;
+  $("selection").classList.toggle("hidden", !has);
+  $("drop").classList.toggle("hidden", has);
+  $("run").disabled = !has || state.status === "running";
+  $("cardInput").classList.toggle("done", has);
+  if (!has) return;
+  const mb = (state.files.reduce((s, f) => s + f.size, 0) / 1e6).toFixed(0);
+  $("selName").textContent = state.label || t("folder");
+  $("selMeta").textContent = (state.files.length > 1 ? t("nFiles", { n: state.files.length }) + " · " : "") + t("mb", { mb });
+}
+
+const folderName = (files) => (files[0]?.webkitRelativePath || "").split("/")[0];
+$("pickDir").onchange = (e) => { if (e.target.files.length) setFiles(e.target.files, folderName(e.target.files)); e.target.value = ""; };
+$("pickFile").onchange = (e) => { if (e.target.files.length) setFiles(e.target.files); e.target.value = ""; };
+$("clearSel").onclick = () => { state.files = []; renderSelection(); };
+
+// Drag & drop, including whole folders.
+async function readDrop(dt) {
+  const entries = [...dt.items].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entries.length) return { files: [...dt.files] };
+  const out = [];
+  const readAll = (reader) => new Promise((res, rej) => {
+    const all = [];
+    const next = () => reader.readEntries((batch) => (batch.length ? (all.push(...batch), next()) : res(all)), rej);
+    next();
+  });
+  async function walk(entry) {
+    if (entry.isFile) out.push(await new Promise((res, rej) => entry.file(res, rej)));
+    else if (entry.isDirectory) await Promise.all((await readAll(entry.createReader())).map(walk));
+  }
+  await Promise.all(entries.map(walk));
+  return { files: out, label: entries.length === 1 && entries[0].isDirectory ? entries[0].name : "" };
+}
+const drop = $("drop");
+drop.onclick = (e) => { if (!e.target.closest("label")) $("pickDir").click(); };
+drop.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("pickDir").click(); } };
+drop.ondragover = (e) => { e.preventDefault(); drop.classList.add("over"); };
+drop.ondragleave = () => drop.classList.remove("over");
+drop.ondrop = async (e) => {
+  e.preventDefault(); drop.classList.remove("over");
+  const { files, label } = await readDrop(e.dataTransfer);
+  if (files.length) setFiles(files, label);
+};
+
+// =================================================================== run
+function renderStages() {
+  const ol = $("stages");
+  ol.classList.toggle("hidden", state.stage < 0 || state.status === "done");  // collapse once finished
+  ol.innerHTML = "";
+  STAGES.forEach((s, i) => {
+    const li = document.createElement("li");
+    const cls = i < state.stage || state.status === "done" ? "done"
+      : i === state.stage ? (state.status === "error" ? "error" : "active") : "";
+    li.className = cls;
+    li.innerHTML = `<span class="ic"></span><span></span>`;
+    li.children[1].textContent = t(s.key);
+    if (i === 0 && state.stage === 0 && state.status === "running") {
+      const pct = document.createElement("span"); pct.className = "pct"; pct.textContent = `${state.uploadPct}%`; li.appendChild(pct);
+    }
+    ol.appendChild(li);
+  });
+}
+
+function renderNotice() {
+  const n = $("runNotice");
+  n.className = "notice hidden";
+  if (state.status === "done" && state.result) {
+    let msg = t("done", { s: state.result.seconds });
+    if (state.result.missing.length) msg += " " + t("notFound", { list: state.result.missing.map((b) => t(b)).join(", ") });
+    n.textContent = msg; n.className = "notice ok";
+  } else if (state.status === "error") {
+    n.textContent = state.error.key === "errJob" ? t("errJob", { msg: state.error.msg }) : t(state.error.key);
+    n.className = "notice err";
+  }
+  $("cardRun").classList.toggle("done", state.status === "done");
+}
+
+function renderFacts() {
+  const r = state.result, dl = $("facts");
+  dl.classList.toggle("hidden", !r || state.status !== "done");
+  if (!r) return;
+  const rows = [["fSize", r.ct_size.join(" × ")], ["fSpacing", r.ct_spacing.map((s) => s.toFixed(2)).join(" × ") + " mm"], ["fTime", `${r.seconds} s`]];
+  dl.innerHTML = "";
+  for (const [k, v] of rows) {
+    const dt = document.createElement("dt"); dt.textContent = t(k);
+    const dd = document.createElement("dd"); dd.textContent = v;
+    dl.append(dt, dd);
+  }
+}
+
+function fail(key, msg = "") {
+  state.status = "error"; state.error = { key, msg };
+  renderStages(); renderNotice(); renderFacts(); renderSelection();
+}
+
+$("run").onclick = () => {
+  const form = new FormData();
+  state.files.forEach((f) => form.append("files", f, f.name));
+  Object.assign(state, { status: "running", stage: 0, uploadPct: 0, error: null });
+  renderSelection(); renderStages(); renderNotice(); renderFacts();
+  const xhr = new XMLHttpRequest();
+  xhr.open("POST", "/api/reconstruct");
+  xhr.upload.onprogress = (e) => {
+    if (!e.lengthComputable) return;
+    state.uploadPct = Math.round((100 * e.loaded) / e.total); renderStages();
+  };
+  xhr.onload = () => {
+    if (xhr.status !== 200) {
+      let msg = ""; try { msg = JSON.parse(xhr.responseText).detail; } catch {}
+      return msg ? fail("errJob", msg) : fail("errUpload");
+    }
+    state.stage = 1; renderStages();
+    poll(JSON.parse(xhr.responseText).job_id);
+  };
+  xhr.onerror = () => fail("errServer");
+  xhr.send(form);
+};
+
+async function poll(id) {
+  let job;
+  try { job = await (await fetch(`/api/jobs/${id}`)).json(); } catch { return fail("errServer"); }
+  if (job.status === "running") {
+    const idx = STAGES.findIndex((s) => s.msg === job.message);
+    if (idx > 0) { state.stage = idx; renderStages(); }
+    return setTimeout(() => poll(id), 800);
+  }
+  if (job.status === "error") return fail("errJob", job.message);
+  jobId = id;
+  const url = new URL(location.href); url.searchParams.set("job", id); history.replaceState(null, "", url);
+  Object.assign(state, { status: "done", result: job.result, stage: STAGES.length });
+  for (const b of bonesMeta) visible[b.name] = true;
+  renderSelection(); renderStages(); renderNotice(); renderFacts(); renderBones(); renderDownloads();
+  $("run").querySelector("span").textContent = t("runAgain");
+  $("empty").classList.add("hidden");
+  openVolume(job.result.volume || null);
+  showModel(`/api/jobs/${id}/files/knee.glb`);
+}
+
+// =================================================================== results
+const visible = {};
+const allVisible = () => bonesMeta.every((b) => visible[b.name] !== false);
+
+function renderBones() {
+  const r = state.result;
+  $("cardBones").classList.toggle("hidden", !r);
+  if (!r) return;
+  const box = $("bones"); box.innerHTML = "";
+  for (const b of bonesMeta) {
+    const s = r.bones[b.name];
+    const row = document.createElement("div");
+    row.className = "bone" + (s ? "" : " missing");
+    row.innerHTML = `<span class="sw" style="background:${b.color}"></span><span class="name"></span><span class="vol"></span>
+      <label class="toggle"><input type="checkbox"><span></span></label>
+      <a class="icon-link" download><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 4v12m0 0-4-4m4 4 4-4M4 20h16"/></svg></a>`;
+    row.querySelector(".name").textContent = t(b.name);
+    row.querySelector(".vol").textContent = s ? t("ml", { v: s.volume_ml }) : t("missing");
+    const cb = row.querySelector("input");
+    cb.checked = !!s && visible[b.name] !== false; cb.disabled = !s;
+    cb.setAttribute("aria-label", t(b.name));
+    cb.onchange = () => setVisible(b.name, cb.checked);
+    const a = row.querySelector("a");
+    if (s) { a.href = `/api/jobs/${jobId}/files/${b.name}.stl`; a.title = t("stlTitle") + ` — ${t(b.name)}`; a.setAttribute("aria-label", a.title); }
+    else a.remove();
+    box.appendChild(row);
+  }
+  $("toggleAll").textContent = t(allVisible() ? "hideAll" : "showAll");
+}
+
+function setVisible(name, on) {
+  visible[name] = on;
+  const obj = current?.getObjectByName(name);
+  if (obj) obj.visible = on;
+  $("toggleAll").textContent = t(allVisible() ? "hideAll" : "showAll");
+  recomposeAll();
+}
+$("toggleAll").onclick = () => {
+  const show = !allVisible();
+  bonesMeta.forEach((b) => setVisible(b.name, show));
+  renderBones();
+};
+
+function renderDownloads() {
+  const base = `/api/jobs/${jobId}`;
+  $("dlZip").href = `${base}/download`;
+  $("dlGlb").href = `${base}/files/knee.glb`;
+  $("dlSeg").href = `${base}/files/segmentation.nrrd`;
+  $("cardDl").classList.remove("hidden");
+}
+
+function renderModelInfo() {
+  if (!state.info) return;
+  $("modelInfo").innerHTML = `<span class="dot"></span>`;
+  $("modelInfo").append(t("model", { arch: state.info.arch.toUpperCase(), device: state.info.device.toUpperCase() }));
+}
+
+// =================================================================== slice views (axial / sagittal / coronal)
+// Volume arrays are (x, y, z) in LPS: x → patient left, y → posterior, z → superior.
+// For each view: which volume axis runs along image columns (w), rows (h), and which one is the slice (n).
+// The server already returns slices in display order (radiological convention, superior at the top).
+const VIEW_DEF = {
+  axial:    { w: 0, h: 1, n: 2, flipRows: false, letters: { t: "A", b: "P", l: "R", r: "L" } },
+  coronal:  { w: 0, h: 2, n: 1, flipRows: true,  letters: { t: "S", b: "I", l: "R", r: "L" } },
+  sagittal: { w: 1, h: 2, n: 0, flipRows: true,  letters: { t: "S", b: "I", l: "A", r: "P" } },
+};
+const VIEW_OF_AXIS = ["sagittal", "coronal", "axial"];      // the view that cuts through volume axis 0/1/2
+const VIEW_COLOR = { axial: "#e5484d", sagittal: "#f5c84c", coronal: "#46a758" };
+const WL_PRESETS = { bone: [1800, 400], soft: [400, 50], wide: [3000, 500] };
+
+let vol = null;                         // {shape, spacing, origin, direction, focus}
+let cursor = [0, 0, 0];                 // crosshair position, voxel indices (x, y, z)
+let wl = [...WL_PRESETS.bone];          // [width, level] in HU
+let tool = "crosshair";
+let activeView = null;
+const overlay = { mode: "fill", opacity: 0.4 };
+const measures = [];                    // {view, index, a:[col,row], b:[col,row]}
+const sliceCache = new Map();           // LRU of fetched slices
+
+let grayLut = null;
+function buildLut() {
+  grayLut = new Uint8ClampedArray(65536);
+  const lo = wl[1] - wl[0] / 2, k = 255 / wl[0];
+  for (let i = 0; i < 65536; i++) grayLut[i] = (i - 32768 - lo) * k;
+}
+buildLut();
+
+function boneColors() {   // label value → [r,g,b] or null if hidden
+  const out = [null];
+  bonesMeta.forEach((b) => {
+    const h = b.color.replace("#", "");
+    out.push(visible[b.name] === false ? null : [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  });
+  return out;
+}
+
+async function getSlice(view, index) {
+  const key = `${jobId}/${view}/${index}`;
+  if (sliceCache.has(key)) {
+    const s = sliceCache.get(key); sliceCache.delete(key); sliceCache.set(key, s); return s;
+  }
+  const r = await fetch(`/api/jobs/${jobId}/slice/${view}/${index}`);
+  if (!r.ok) throw new Error(`Slice ${view} ${index}: HTTP ${r.status}`);
+  const w = +r.headers.get("X-Width"), h = +r.headers.get("X-Height");
+  const buf = await r.arrayBuffer();
+  const s = { w, h, ct: new Int16Array(buf, 0, w * h), lab: new Uint8Array(buf, w * h * 2, w * h) };
+  sliceCache.set(key, s);
+  if (sliceCache.size > 60) sliceCache.delete(sliceCache.keys().next().value);
+  return s;
+}
+
+class SliceView {
+  constructor(name) {
+    this.name = name; this.def = VIEW_DEF[name];
+    this.root = document.querySelector(`.vp[data-view="${name}"]`);
+    this.body = this.root.querySelector(".vp-body");
+    this.canvas = this.body.querySelector("canvas");
+    this.ctx = this.canvas.getContext("2d");
+    this.img = document.createElement("canvas");            // composed slice at native resolution
+    this.ictx = this.img.getContext("2d");
+    this.sub = this.root.querySelector(".vp-head .sub");
+    for (const [pos, ch] of Object.entries(this.def.letters)) {
+      const el = document.createElement("div"); el.className = `orient ${pos}`; el.textContent = ch; this.body.appendChild(el);
+    }
+    this.corners = {};
+    for (const pos of ["tl", "tr", "bl", "br"]) {
+      const el = document.createElement("div"); el.className = `corner ${pos}`; this.body.appendChild(el); this.corners[pos] = el;
+    }
+    this.scroll = document.createElement("div"); this.scroll.className = "scroll";
+    this.thumb = document.createElement("div"); this.thumb.className = "thumb"; this.scroll.appendChild(this.thumb);
+    this.body.appendChild(this.scroll);
+    this.nodata = document.createElement("div"); this.nodata.className = "nodata hidden"; this.body.appendChild(this.nodata);
+    this.reset();
+    new ResizeObserver(() => this.resize()).observe(this.body);
+    this.bind();
+  }
+
+  reset() {
+    this.gen = (this.gen || 0) + 1;     // invalidates slice requests still in flight for the previous scan
+    this.slice = null; this.index = -1; this.want = -1; this.busy = false;
+    this.zoom = 1; this.pan = [0, 0]; this.hover = null; this.tex = null; this.plane = null;
+  }
+  get w() { return vol.shape[this.def.w]; }
+  get h() { return vol.shape[this.def.h]; }
+  get n() { return vol.shape[this.def.n]; }
+  get sw() { return vol.spacing[this.def.w]; }
+  get sh() { return vol.spacing[this.def.h]; }
+
+  // voxel (x,y,z) ↔ image (col,row) on this view
+  toImage(p) {
+    const row = this.def.flipRows ? this.h - 1 - p[this.def.h] : p[this.def.h];
+    return [p[this.def.w], row];
+  }
+  toVoxel(col, row, index = this.index) {
+    const p = [0, 0, 0];
+    p[this.def.n] = index; p[this.def.w] = col;
+    p[this.def.h] = this.def.flipRows ? this.h - 1 - row : row;
+    return p;
+  }
+
+  resize() {
+    const dpr = window.devicePixelRatio || 1;
+    const { clientWidth: w, clientHeight: h } = this.body;
+    if (!w || !h) return;
+    this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
+    this.draw();
+  }
+
+  setIndex(i) {
+    if (!vol) return;
+    this.want = Math.max(0, Math.min(this.n - 1, i));
+    this.load();
+  }
+  async load() {
+    if (this.busy) return;
+    this.busy = true;
+    const gen = this.gen;
+    try {
+      while (vol && this.want !== this.index && gen === this.gen) {
+        const i = this.want;
+        const s = await getSlice(this.name, i);
+        if (gen !== this.gen) return;
+        this.slice = s; this.index = i;
+        this.compose();
+      }
+    } catch (e) {
+      if (gen === this.gen) showError(e.message);
+    } finally { if (gen === this.gen) this.busy = false; }
+  }
+
+  // Window/level + coloured bone overlay into the native-resolution canvas.
+  compose() {
+    const s = this.slice;
+    if (!s) return;
+    if (this.img.width !== s.w || this.img.height !== s.h) {
+      this.img.width = s.w; this.img.height = s.h;
+      this.data = this.ictx.createImageData(s.w, s.h);
+    }
+    const out = this.data.data, { ct, lab, w, h } = s, lut = grayLut;
+    const cols = boneColors(), mode = overlay.mode, op = overlay.opacity;
+    for (let y = 0, p = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, p++) {
+        const g = lut[ct[p] + 32768];
+        let r = g, gg = g, b = g;
+        const c = lab[p];
+        if (c && mode !== "off" && cols[c]) {
+          const edge = (x > 0 && lab[p - 1] !== c) || (x < w - 1 && lab[p + 1] !== c)
+                    || (y > 0 && lab[p - w] !== c) || (y < h - 1 && lab[p + w] !== c);
+          const a = mode === "outline" ? (edge ? 1 : 0) : (edge ? Math.min(1, op + 0.35) : op);
+          if (a) { const k = cols[c]; r += (k[0] - r) * a; gg += (k[1] - gg) * a; b += (k[2] - b) * a; }
+        }
+        const q = p * 4;
+        out[q] = r; out[q + 1] = gg; out[q + 2] = b; out[q + 3] = 255;
+      }
+    }
+    this.ictx.putImageData(this.data, 0, 0);
+    if (this.tex) this.tex.needsUpdate = true;
+    updatePlanes();
+    this.draw();
+  }
+
+  // Image → canvas mapping (device pixels): fit, keep the physical aspect ratio, then zoom/pan.
+  xf() {
+    const dpr = window.devicePixelRatio || 1, W = this.canvas.width, H = this.canvas.height;
+    const mmW = this.w * this.sw, mmH = this.h * this.sh;
+    const s = Math.min(W / mmW, H / mmH) * 0.94 * this.zoom;
+    return { sx: s * this.sw, sy: s * this.sh,
+             ox: (W - mmW * s) / 2 + this.pan[0] * dpr, oy: (H - mmH * s) / 2 + this.pan[1] * dpr, dpr };
+  }
+  eventToImage(e) {
+    const r = this.canvas.getBoundingClientRect(), f = this.xf();
+    return [((e.clientX - r.left) * f.dpr - f.ox) / f.sx, ((e.clientY - r.top) * f.dpr - f.oy) / f.sy];
+  }
+
+  draw() {
+    const { ctx, canvas } = this;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = "#000"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    const has = !!(vol && this.slice);
+    this.nodata.textContent = t("noData");
+    this.nodata.classList.toggle("hidden", !(state.result && !vol));
+    this.scroll.classList.toggle("hidden", !has);
+    this.root.querySelectorAll(".orient").forEach((el) => el.classList.toggle("hidden", !has));
+    if (!has) { Object.values(this.corners).forEach((c) => (c.textContent = "")); this.sub.textContent = ""; return; }
+
+    const f = this.xf();
+    ctx.imageSmoothingEnabled = this.zoom < 4; ctx.imageSmoothingQuality = "high";
+    ctx.setTransform(f.sx, 0, 0, f.sy, f.ox, f.oy);
+    ctx.drawImage(this.img, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+
+    // Crosshair: each line is the trace of another view's plane, in that view's colour, with a gap at the centre.
+    const [col, row] = this.toImage(cursor);
+    const X = f.ox + (col + 0.5) * f.sx, Y = f.oy + (row + 0.5) * f.sy, gap = 14 * f.dpr;
+    ctx.lineWidth = f.dpr;
+    ctx.globalAlpha = 0.85;
+    ctx.strokeStyle = VIEW_COLOR[VIEW_OF_AXIS[this.def.w]];
+    ctx.beginPath(); ctx.moveTo(X, 0); ctx.lineTo(X, Y - gap); ctx.moveTo(X, Y + gap); ctx.lineTo(X, canvas.height); ctx.stroke();
+    ctx.strokeStyle = VIEW_COLOR[VIEW_OF_AXIS[this.def.h]];
+    ctx.beginPath(); ctx.moveTo(0, Y); ctx.lineTo(X - gap, Y); ctx.moveTo(X + gap, Y); ctx.lineTo(canvas.width, Y); ctx.stroke();
+    ctx.globalAlpha = 1;
+
+    // Length measurements on this slice.
+    ctx.font = `${12 * f.dpr}px Inter, system-ui, sans-serif`;
+    for (const m of measures) {
+      if (m.view !== this.name || m.index !== this.index) continue;
+      const ax = f.ox + m.a[0] * f.sx, ay = f.oy + m.a[1] * f.sy, bx = f.ox + m.b[0] * f.sx, by = f.oy + m.b[1] * f.sy;
+      ctx.strokeStyle = "#7cf2ff"; ctx.fillStyle = "#7cf2ff"; ctx.lineWidth = 1.5 * f.dpr;
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      for (const [px, py] of [[ax, ay], [bx, by]]) { ctx.beginPath(); ctx.arc(px, py, 3 * f.dpr, 0, Math.PI * 2); ctx.fill(); }
+      const label = `${measureMm(this, m).toFixed(1)} mm`;
+      ctx.lineWidth = 3 * f.dpr; ctx.strokeStyle = "rgba(0,0,0,.8)";
+      ctx.strokeText(label, bx + 8 * f.dpr, by - 6 * f.dpr); ctx.fillText(label, bx + 8 * f.dpr, by - 6 * f.dpr);
+    }
+
+    // Text overlays.
+    this.sub.textContent = `${this.index + 1} / ${this.n}`;
+    this.corners.tl.textContent = `${t("slice")} ${this.index + 1}/${this.n}\n${(this.index * vol.spacing[this.def.n]).toFixed(1)} mm`;
+    this.corners.tr.textContent = `${Math.round(this.zoom * 100)}%`;
+    this.corners.bl.textContent = `W ${Math.round(wl[0])}  L ${Math.round(wl[1])}`;
+    let hv = "";
+    if (this.hover) {
+      const [c, r] = this.hover;
+      if (c >= 0 && r >= 0 && c < this.slice.w && r < this.slice.h) {
+        const p = r * this.slice.w + c, lab = this.slice.lab[p];
+        hv = `${this.slice.ct[p]} HU` + (lab && bonesMeta[lab - 1] ? ` · ${t(bonesMeta[lab - 1].name)}` : "");
+      }
+    }
+    this.corners.br.textContent = hv;
+    const track = this.scroll.clientHeight - this.thumb.offsetHeight;
+    this.thumb.style.top = `${track * (1 - this.index / Math.max(1, this.n - 1))}px`;
+  }
+
+  step(d) {
+    if (!vol) return;
+    const p = [...cursor];
+    p[this.def.n] = Math.max(0, Math.min(this.n - 1, (this.want >= 0 ? this.want : this.index) + d));
+    setCursor(p);
+  }
+
+  bind() {
+    const c = this.canvas;
+    c.addEventListener("contextmenu", (e) => e.preventDefault());
+    c.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); });   // no auto-scroll on middle drag
+    c.addEventListener("pointerenter", () => setActive(this));
+    c.addEventListener("wheel", (e) => {
+      if (!this.slice) return;
+      e.preventDefault();
+      if (e.ctrlKey) {
+        this.zoomAt(e, Math.exp(-e.deltaY * 0.002));
+      } else {
+        this.step((e.deltaY < 0 ? 1 : -1) * (e.shiftKey ? 5 : 1));
+      }
+    }, { passive: false });
+
+    let drag = null;
+    c.addEventListener("pointerdown", (e) => {
+      if (!this.slice) return;
+      e.preventDefault();
+      c.setPointerCapture(e.pointerId);
+      const mode = e.button === 1 ? "pan" : e.button === 2 ? "zoom" : tool;
+      drag = { mode, x: e.clientX, y: e.clientY, wl: [...wl], zoom: this.zoom, pan: [...this.pan] };
+      if (mode === "crosshair") this.pointAt(e);
+      if (mode === "length") {
+        const a = this.eventToImage(e);
+        drag.m = { view: this.name, index: this.index, a, b: [...a] };
+        measures.push(drag.m);
+      }
+    });
+    c.addEventListener("pointermove", (e) => {
+      if (this.slice) { const [x, y] = this.eventToImage(e); this.hover = [Math.floor(x), Math.floor(y)]; }
+      if (!drag) { this.draw(); return; }
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (drag.mode === "crosshair") this.pointAt(e);
+      else if (drag.mode === "pan") { this.pan = [drag.pan[0] + dx, drag.pan[1] + dy]; this.draw(); }
+      else if (drag.mode === "zoom") { this.zoom = clampZoom(drag.zoom * Math.exp(-dy * 0.01)); this.draw(); }
+      else if (drag.mode === "wl") setWL([Math.max(1, drag.wl[0] + dx * 4), drag.wl[1] + dy * 2], "custom");
+      else if (drag.mode === "length") { drag.m.b = this.eventToImage(e); this.draw(); }
+    });
+    const end = () => {
+      if (drag?.mode === "length" && measureMm(this, drag.m) < 0.5) { measures.splice(measures.indexOf(drag.m), 1); this.draw(); }
+      drag = null;
+    };
+    c.addEventListener("pointerup", end);
+    c.addEventListener("pointercancel", end);
+    c.addEventListener("pointerleave", () => { this.hover = null; if (!drag) this.draw(); });
+
+    // Scrollbar: top = last slice (superior / left / posterior end).
+    const scrollTo = (e) => {
+      const r = this.scroll.getBoundingClientRect();
+      const f = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+      const p = [...cursor]; p[this.def.n] = Math.round((1 - f) * (this.n - 1)); setCursor(p);
+    };
+    this.scroll.addEventListener("pointerdown", (e) => {
+      if (!vol) return;
+      this.scroll.setPointerCapture(e.pointerId); scrollTo(e);
+      const move = (ev) => scrollTo(ev);
+      const up = () => { this.scroll.removeEventListener("pointermove", move); this.scroll.removeEventListener("pointerup", up); };
+      this.scroll.addEventListener("pointermove", move); this.scroll.addEventListener("pointerup", up);
+    });
+  }
+
+  pointAt(e) {
+    const [x, y] = this.eventToImage(e);
+    const p = this.toVoxel(Math.round(x - 0.5), Math.round(y - 0.5));
+    setCursor(p.map((v, i) => Math.max(0, Math.min(vol.shape[i] - 1, v))));
+  }
+  zoomAt(e, k) {
+    const r = this.canvas.getBoundingClientRect();
+    const mx = e.clientX - r.left - r.width / 2, my = e.clientY - r.top - r.height / 2;
+    const z = clampZoom(this.zoom * k), f = z / this.zoom;
+    this.pan = [mx - (mx - this.pan[0]) * f, my - (my - this.pan[1]) * f];
+    this.zoom = z; this.draw();
+  }
+}
+
+const clampZoom = (z) => Math.max(0.25, Math.min(20, z));
+const measureMm = (v, m) => Math.hypot((m.b[0] - m.a[0]) * v.sw, (m.b[1] - m.a[1]) * v.sh);
+
+const views = ["axial", "sagittal", "coronal"].map((n) => new SliceView(n));
+
+function setActive(v) {
+  activeView = v;
+  document.querySelectorAll(".vp").forEach((el) => el.classList.toggle("active", el === v?.root));
+}
+
+function setCursor(p) {
+  cursor = p;
+  for (const v of views) {
+    if (p[v.def.n] !== v.want) v.setIndex(p[v.def.n]);
+    v.draw();
+  }
+  updatePlanes();
+}
+
+let composePending = false;
+function recomposeAll() {
+  if (composePending) return;
+  composePending = true;
+  requestAnimationFrame(() => { composePending = false; views.forEach((v) => v.compose()); });
+}
+
+function setWL(next, preset) {
+  wl = next; buildLut();
+  $("wlPreset").value = preset;
+  recomposeAll();
+}
+$("wlPreset").onchange = (e) => { if (WL_PRESETS[e.target.value]) setWL([...WL_PRESETS[e.target.value]], e.target.value); };
+
+function openVolume(v) {
+  vol = v; sliceCache.clear(); measures.length = 0;
+  disposePlanes();
+  for (const view of views) { view.reset(); view.draw(); }
+  if (!vol) return;
+  setCursor([...vol.focus]);
+}
+
+$("resetViews").onclick = () => {
+  measures.length = 0;
+  views.forEach((v) => { v.zoom = 1; v.pan = [0, 0]; });
+  setWL([...WL_PRESETS.bone], "bone");
+  if (vol) setCursor([...vol.focus]);
+  setView("front");
+};
+
+// Toolbar: layout, tools, overlay.
+function pressOnly(group, btn) { group.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
+let layout = "four";
+function setLayout(name, maxEl = null) {
+  const grid = $("grid");
+  grid.dataset.layout = name;
+  document.querySelectorAll(".vp").forEach((el) => el.classList.toggle("max", el === maxEl));
+  if (name === "single" && !maxEl) document.querySelector('.vp[data-view="v3"]').classList.add("max");
+  pressOnly($("layoutSeg"), $("layoutSeg").querySelector(`[data-layout="${name}"]`));
+  if (name !== "single") layout = name;
+}
+$("layoutSeg").querySelectorAll("button").forEach((b) => (b.onclick = () => setLayout(b.dataset.layout)));
+document.querySelectorAll(".vp").forEach((vp) => {
+  const toggle = () => ($("grid").dataset.layout === "single" && vp.classList.contains("max") ? setLayout(layout) : setLayout("single", vp));
+  vp.querySelector(".maxbtn").onclick = toggle;
+  vp.querySelector(".vp-head").ondblclick = (e) => { if (!e.target.closest("button")) toggle(); };
+});
+$("toolSeg").querySelectorAll("button").forEach((b) => (b.onclick = () => { tool = b.dataset.tool; pressOnly($("toolSeg"), b); }));
+$("ovMode").querySelectorAll("button").forEach((b) => (b.onclick = () => { overlay.mode = b.dataset.ov; pressOnly($("ovMode"), b); recomposeAll(); }));
+$("ovOpacity").oninput = (e) => { overlay.opacity = e.target.value / 100; recomposeAll(); };
+
+document.addEventListener("keydown", (e) => {
+  if (!activeView || !vol || e.target.closest("input, select, textarea")) return;
+  const d = { ArrowUp: 1, ArrowDown: -1, PageUp: 10, PageDown: -10 }[e.key];
+  if (d) { e.preventDefault(); activeView.step(d); }
+});
+
+// =================================================================== start (UI first, independent of the 3D viewer)
+document.querySelectorAll("[data-lang]").forEach((b) => (b.onclick = () => {
+  lang = b.dataset.lang;
+  try { localStorage.setItem("lang", lang); } catch {}
+  applyLang();
+}));
+applyLang();
+
+fetch("/api/info").then((r) => r.json()).then((info) => {
+  state.info = info; bonesMeta = info.bones; renderModelInfo();
+  // Reopen a finished reconstruction after a page refresh (?job=<id>), while the server keeps it.
+  const saved = new URLSearchParams(location.search).get("job");
+  if (saved) fetch(`/api/jobs/${saved}`).then((r) => (r.ok ? poll(saved) : null)).catch(() => {});
+}).catch(() => fail("errServer"));
+
+// =================================================================== 3D viewer
+const host = $("viewer");
+let renderer, scene, camera, controls, fitDistance = 500, planes = null;
+
+async function initViewer() {
+  [THREE, { OrbitControls }, { GLTFLoader }] = await Promise.all([
+    import("three"),
+    import("three/addons/controls/OrbitControls.js"),
+    import("three/addons/loaders/GLTFLoader.js"),
+  ]);
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.domElement.style.position = "absolute";
+  host.prepend(renderer.domElement);
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(35, 1, 1, 5000);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.autoRotateSpeed = 2;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x445566, 1.6));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.8);
+  keyLight.position.set(1, 1, 2); camera.add(keyLight); scene.add(camera);
+  renderer.domElement.addEventListener("pointerenter", () => setActive(null));
+  new ResizeObserver(resize).observe(host);
+  resize();
+  (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+}
+const viewerReady = initViewer().catch((e) => { showError(`3D viewer could not start: ${e.message || e}`); throw e; });
+
+function resize() {
+  const { clientWidth: w, clientHeight: h } = host;
+  if (!w || !h || !renderer) return;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+
+// Model axes (set on the server): x = patient left, y = superior (up), z = anterior (towards viewer).
+function setView(name) {
+  if (!camera) return;
+  const d = fitDistance;
+  const pos = { front: [0, 0, d], back: [0, 0, -d], side: [d, 0, 0] }[name];
+  camera.position.set(...pos); controls.target.set(0, 0, 0); camera.up.set(0, 1, 0); controls.update();
+}
+
+async function showModel(url) {
+  $("loading").classList.remove("hidden");
+  try { await viewerReady; } catch { $("loading").classList.add("hidden"); return; }
+  new GLTFLoader().load(url, (gltf) => {
+    if (current) scene.remove(current);
+    disposePlanes();
+    current = gltf.scene;
+    current.traverse((o) => {
+      if (!o.isMesh) return;
+      const meta = bonesMeta.find((b) => o.name.startsWith(b.name) || o.parent?.name.startsWith(b.name));
+      if (!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
+      o.geometry.deleteAttribute("color");
+      o.material = new THREE.MeshStandardMaterial({ color: new THREE.Color(meta ? meta.color : "#dddddd"),
+        roughness: 0.5, metalness: 0.05, side: THREE.DoubleSide });
+    });
+    const box = new THREE.Box3().setFromObject(current);
+    const size = box.getSize(new THREE.Vector3());
+    current.position.sub(box.getCenter(new THREE.Vector3()));
+    scene.add(current);
+    const fov = THREE.MathUtils.degToRad(camera.fov);
+    fitDistance = (Math.max(size.y, size.x / camera.aspect) / 2) / Math.tan(fov / 2) * 1.25 + size.z / 2;
+    setView("front");
+    for (const b of bonesMeta) { const o = current.getObjectByName(b.name); if (o) o.visible = visible[b.name] !== false; }
+    setXray($("tXray").getAttribute("aria-pressed") === "true");
+    $("loading").classList.add("hidden");
+    updatePlanes();
+  }, undefined, () => { $("loading").classList.add("hidden"); fail("errServer"); });
+}
+
+function setXray(on) {
+  $("tXray").setAttribute("aria-pressed", String(on));
+  current?.traverse((o) => {
+    if (!o.isMesh || o.userData.slicePlane) return;
+    o.material.transparent = on; o.material.opacity = on ? 0.45 : 1; o.material.depthWrite = !on; o.material.needsUpdate = true;
+  });
+}
+
+// ------------------------------------------------ slice planes in the 3D scene (textured with the 2D views)
+// Voxel index → LPS world (origin + direction · index · spacing) → viewer axes (x, z, −y), the same
+// transform the server applied to the meshes, so the planes line up with the bones.
+function voxelToView(p) {
+  const d = vol.direction, o = vol.origin, s = vol.spacing;
+  const q = [p[0] * s[0], p[1] * s[1], p[2] * s[2]];
+  const w = [0, 1, 2].map((r) => o[r] + d[3 * r] * q[0] + d[3 * r + 1] * q[1] + d[3 * r + 2] * q[2]);
+  return [w[0], w[2], -w[1]];
+}
+
+function disposePlanes() {
+  if (!planes) return;
+  planes.parent?.remove(planes);
+  planes.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); });
+  planes = null;
+  views.forEach((v) => { v.tex = null; v.plane = null; });
+}
+
+function updatePlanes() {
+  if (!THREE || !current || !vol) return;
+  if (!planes) {
+    planes = new THREE.Group();
+    current.add(planes);
+  }
+  planes.visible = $("tPlanes").getAttribute("aria-pressed") === "true";
+  if (!planes.visible) return;
+  for (const v of views) {
+    if (!v.slice) continue;
+    if (!v.plane) {
+      v.tex = new THREE.CanvasTexture(v.img);
+      v.tex.colorSpace = THREE.SRGBColorSpace; v.tex.generateMipmaps = false; v.tex.minFilter = THREE.LinearFilter;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(12), 3));
+      geo.setAttribute("uv", new THREE.BufferAttribute(new Float32Array([0, 1, 1, 1, 0, 0, 1, 0]), 2));
+      geo.setIndex([0, 2, 1, 1, 2, 3]);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: v.tex, side: THREE.DoubleSide, toneMapped: false }));
+      mesh.userData.slicePlane = true;
+      const edge = new THREE.LineLoop(new THREE.BufferGeometry(), new THREE.LineBasicMaterial({ color: VIEW_COLOR[v.name] }));
+      edge.userData.slicePlane = true;
+      v.plane = { mesh, edge };
+      planes.add(mesh, edge);
+    }
+    // Image corners (voxel edges) at the current slice: top-left, top-right, bottom-left, bottom-right.
+    const corners = [[-0.5, -0.5], [v.w - 0.5, -0.5], [-0.5, v.h - 0.5], [v.w - 0.5, v.h - 0.5]]
+      .map(([c, r]) => voxelToView(v.toVoxel(c, r, v.index)));
+    const pos = v.plane.mesh.geometry.attributes.position;
+    corners.forEach((c, i) => pos.setXYZ(i, ...c));
+    pos.needsUpdate = true;
+    v.plane.mesh.geometry.computeBoundingSphere();
+    v.plane.edge.geometry.setFromPoints([0, 1, 3, 2].map((i) => new THREE.Vector3(...corners[i])));
+  }
+}
+
+document.querySelectorAll("[data-cam]").forEach((b) => (b.onclick = () => setView(b.dataset.cam)));
+$("tRotate").onclick = () => {
+  if (!controls) return;
+  controls.autoRotate = !controls.autoRotate;
+  $("tRotate").setAttribute("aria-pressed", String(controls.autoRotate));
+};
+$("tXray").onclick = () => setXray($("tXray").getAttribute("aria-pressed") !== "true");
+$("tPlanes").onclick = () => {
+  $("tPlanes").setAttribute("aria-pressed", String($("tPlanes").getAttribute("aria-pressed") !== "true"));
+  if (planes) planes.visible = $("tPlanes").getAttribute("aria-pressed") === "true";
+  updatePlanes();
+};
+$("tShot").onclick = () => {
+  if (!renderer) return;
+  renderer.render(scene, camera);
+  const a = document.createElement("a");
+  a.href = renderer.domElement.toDataURL("image/png");
+  a.download = `knee_${jobId || "view"}.png`;
+  a.click();
+};
+</script>
+</body>
+</html>

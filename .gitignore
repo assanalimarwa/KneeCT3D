@@ -1,0 +1,25 @@
+# Python environment and caches (created by setup.bat / setup.sh)
+.venv/
+__pycache__/
+*.pyc
+
+# Trained model: published as a GitHub release asset, downloaded by setup (knee/download_model.py)
+model/best.pt
+model/*.part
+
+# Results of the web app and the command line
+webapp_jobs/
+reconstruction/
+result/
+
+# Training: patient data, preprocessed cache, training runs (never commit patient data)
+deidentified-data/
+reconstructed_deidentified_data/
+cache/
+runs/
+
+# Editors / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
